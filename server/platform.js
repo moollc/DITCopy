@@ -195,6 +195,8 @@ function capabilities(platform = HERE) {
     platform,
     eject: mac,
     ejectReason: mac ? "" : "Eject is available on macOS. Use your file manager to unmount drives on this system.",
+    recovery: mac,
+    recoveryReason: mac ? "" : "Recovering unmounted drives and disk images is available on macOS only.",
     linkSpeed: mac,
     uncachedProbe: mac || platform === "linux",
   };

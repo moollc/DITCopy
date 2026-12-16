@@ -47,6 +47,7 @@ node server/server.js
 | Keep awake during a copy | caffeinate | systemd-inhibit | execution state call |
 | Uncached drive speed test | yes | yes | no |
 | Eject and unmount from the page | yes | use the file manager | use the file manager |
+| Find, check and recover a disk image or drive that is attached but not mounted | yes | no | no |
 | USB 2 link warning | yes | no | no |
 | Native window app | yes | browser only | browser only |
 
@@ -70,6 +71,8 @@ Other endpoints:
 | GET/POST | `/api/saved-jobs` | List / save named jobs under `jobs/` |
 | POST | `/api/saved-jobs/:name/run` | Start from saved job |
 | GET | `/api/presets` | List `presets/*.json` |
+| GET | `/api/drive-problems` | Disk images and drives that are attached but not mounted, plus the checks and recoveries run on them (macOS) |
+| POST | `/api/drive-problems/action` | `{key, action}` where action is `check` (writes nothing), `recover` (check, then mount), `detach` or `repair` (needs `confirm: true`) |
 | GET | `/api/history` | Finished jobs this process |
 | GET | `/api/jobs/:id/report` | Report + MHL paths |
 | GET | `/reports/:file` | Static HTML/TXT reports |

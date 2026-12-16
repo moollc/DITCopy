@@ -39,6 +39,8 @@
     volumesBtn: document.getElementById("btn-volumes"),
     volumes: document.getElementById("volumes"),
     driveActions: document.getElementById("drive-actions"),
+    driveProblems: document.getElementById("drive-problems"),
+    driveProblemsFold: document.getElementById("drive-problems-fold"),
     checkBody: document.getElementById("check-body"),
     picker: document.getElementById("picker"),
     pickerTitle: document.getElementById("picker-title"),
@@ -760,6 +762,87 @@
       el.driveActions.appendChild(li);
     }
     for (const [key, saved] of confirmed) addSafeDriveRow(key, saved);
+  }
+
+  // ---- drive problems: a disk image or drive that macOS has attached but not mounted, usually after a drive dropped out
+  const driveProblemErrors = new Map(); // problem key to the last request error, shown in its row
+  let driveProblemTimer = null;
+
+  function describeProblemSteps(op) {
+    return op.steps.map((s) => `${s.state === "done" ? "✓" : s.state === "failed" ? "✗" : "…"} ${s.text}`).join("\n");
+  }
+
+  async function runProblemAction(key, action) {
+    if (action === "repair" && !window.confirm("Repair changes the file system on this drive. Do it only after a check found errors, and only if nothing else needs the drive. Repair now?")) return;
+    driveProblemErrors.delete(key);
+    try {
+      await api("/api/drive-problems/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, action, confirm: action === "repair" }) });
+    } catch (e) {
+      driveProblemErrors.set(key, e.message);
+    }
+    await loadDriveProblems();
+  }
+
+  function renderDriveProblems(problems, operations) {
+    const ops = new Map((operations || []).map((o) => [o.key, o]));
+    const now = Date.now();
+    const rows = problems.map((problem) => ({ problem, op: ops.get(problem.key) || null }));
+    // A drive that was just recovered is no longer a problem, so keep its confirmation visible for a minute.
+    for (const op of ops.values()) {
+      if (op.state === "recovered" && op.finishedAt && now - op.finishedAt < 60000 && !problems.some((p) => p.key === op.key)) rows.push({ problem: null, op });
+    }
+    el.driveProblemsFold.classList.toggle("hidden", rows.length === 0);
+    el.driveProblems.innerHTML = "";
+    for (const { problem, op } of rows) {
+      const key = problem ? problem.key : op.key;
+      const li = document.createElement("li");
+      const description = document.createElement("span");
+      description.className = "drive-description";
+      description.textContent = problem ? `${problem.name} · ${problem.message}` : "Mounted again";
+      li.appendChild(description);
+      const result = document.createElement("span");
+      result.className = "drive-result drive-problem-steps";
+      const lines = [];
+      if (op && op.steps.length) lines.push(describeProblemSteps(op));
+      if (op && op.message) lines.push(op.message);
+      if (driveProblemErrors.has(key)) lines.push(driveProblemErrors.get(key));
+      result.textContent = lines.join("\n");
+      result.classList.toggle("safe", !!op && op.state === "recovered" || !!op && op.state === "ok");
+      result.classList.toggle("failed", !!op && (op.state === "damaged" || op.state === "failed") || driveProblemErrors.has(key));
+      result.setAttribute("role", "status");
+      li.appendChild(result);
+      const running = !!op && op.state === "running";
+      if (problem && !running) {
+        const buttons = document.createElement("div");
+        buttons.className = "drive-problem-actions";
+        const add = (label, action, cls) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = cls || "";
+          button.textContent = label;
+          button.addEventListener("click", () => runProblemAction(key, action));
+          buttons.appendChild(button);
+        };
+        add("Check", "check");
+        if (problem.canRecover) add("Recover", "recover", "primary");
+        if (problem.canDetach && !problem.canRecover) add("Detach", "detach", "danger");
+        if (problem.canRecover && op && op.state === "damaged") add("Repair", "repair", "danger");
+        li.appendChild(buttons);
+      }
+      el.driveProblems.appendChild(li);
+    }
+    return rows.some((r) => r.op && r.op.state === "running");
+  }
+
+  async function loadDriveProblems() {
+    try {
+      const data = await api("/api/drive-problems");
+      const busy = renderDriveProblems(data.problems || [], data.operations || []);
+      if (driveProblemTimer) clearTimeout(driveProblemTimer);
+      driveProblemTimer = busy ? setTimeout(() => loadDriveProblems().catch(() => {}), 1000) : null;
+    } catch {
+      /* the drive list shows its own errors */
+    }
   }
 
   async function loadDriveTargets() {
@@ -1520,8 +1603,10 @@
   setInterval(attachRunning, 2000); // leak-ok: lives as long as the page
   loadVolumes().catch(() => {});
   loadDriveTargets().catch(() => {});
+  loadDriveProblems().catch(() => {});
   setInterval(() => { // leak-ok: lives as long as the page
     loadVolumes().catch(() => {});
+    loadDriveProblems().catch(() => {});
   }, 15000);
   loadPresets().catch(() => {});
   // Remember the form (in this browser only), and bring last time's form back when the page opens empty.

@@ -48,7 +48,7 @@ test("nothing sets the process title", () => {
 });
 
 test("macOS only programs are called from the files that gate them by system", () => {
-  const allowed = ["server/platform.js", "server/drive-eject.js", "server/drive-links.js", "server/volumes.js", "server/drive-speed.js"];
+  const allowed = ["server/platform.js", "server/drive-eject.js", "server/drive-recovery.js", "server/drive-links.js", "server/volumes.js", "server/drive-speed.js"];
   const bad = offenders(/(execFile|spawn|run|runCommand)\(\s*["'](diskutil|caffeinate|plutil|system_profiler|osascript)["']/, { allow: allowed });
   assert.deepStrictEqual(bad, [], "call these through platform.js so other systems get a clear answer");
 });

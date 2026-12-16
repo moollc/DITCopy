@@ -25,6 +25,7 @@ const speedCauses = require("./speed-diagnosis");
 const driveSpeed = require("./drive-speed");
 const { restoreFinishedJobs } = require("./history");
 const { createDriveEjectService } = require("./drive-eject");
+const { createDriveRecoveryService, RecoveryError } = require("./drive-recovery");
 
 const HOST = "127.0.0.1";
 // 34826 spells DITCO on a phone keypad (D3 I4 T8 C2 O6). 8788 was a generic port other local tools could take.
@@ -87,6 +88,7 @@ const MIME = {
 /** @type {Map<string, object>} */
 const jobs = new Map(); // leak-ok: the oldest finished jobs are forgotten by jobEvents.pruneOldest after every job and at start
 const driveEject = createDriveEjectService();
+const driveRecovery = createDriveRecoveryService();
 
 /** @type {Set<string>} */
 let engineFlags = new Set();
@@ -1295,6 +1297,22 @@ async function activeJobsOnDrive(drive) {
   return { active, uncertain };
 }
 
+// A copy job that touches the volume or the drive holding an image blocks recovery. Remounting underneath a running copy would
+// pull files out from under it.
+function jobsTouching(problem) {
+  const roots = new Set();
+  if (problem.name) roots.add(`/Volumes/${problem.name}`);
+  const backing = problem.image && problem.image.path ? problem.image.path.match(/^\/Volumes\/[^/]+/) : null;
+  if (backing) roots.add(backing[0]);
+  const hits = [];
+  for (const job of jobs.values()) {
+    if (!["running", "queued", "pausing", "stopping", "planning", "finalizing"].includes(job.status)) continue;
+    const paths = [...(job.src || []), ...(job.dest || [])];
+    if (paths.some((p) => [...roots].some((r) => p === r || p.startsWith(`${r}/`)))) hits.push(job);
+  }
+  return hits;
+}
+
 async function handleApi(req, res, pathname, searchParams) {
   if (req.method === "GET" && pathname === "/api/health") {
     if (engineFlags.size === 0) probeEngineFlags();
@@ -1332,6 +1350,30 @@ async function handleApi(req, res, pathname, searchParams) {
       }
     }
     return json(res, 200, { drives: [...byDisk.values()] });
+  }
+
+  if (req.method === "GET" && pathname === "/api/drive-problems") {
+    if (!platform.capabilities().recovery) return json(res, 200, { problems: [], operations: [], unsupported: platform.capabilities().recoveryReason });
+    return json(res, 200, { problems: await driveRecovery.scan(), operations: driveRecovery.snapshot() });
+  }
+
+  if (req.method === "POST" && pathname === "/api/drive-problems/action") {
+    if (!platform.capabilities().recovery) return json(res, 501, { error: platform.capabilities().recoveryReason });
+    let body;
+    try { body = await readBody(req); } catch (e) { return json(res, 400, { error: e.message }); }
+    if (typeof body.key !== "string" || typeof body.action !== "string") return json(res, 400, { error: "key and action are required" });
+    try {
+      const op = await driveRecovery.start(body.action, body.key, {
+        confirm: body.confirm === true,
+        beforeWrite: async (problem) => {
+          const busy = jobsTouching(problem);
+          if (busy.length) throw new RecoveryError(`A copy job is using this drive (${busy.slice(0, 3).map((j) => j.id).join(", ")}). Wait for it to finish or stop it first.`);
+        },
+      });
+      return json(res, 202, { operation: op });
+    } catch (e) {
+      return json(res, e.status || 500, { error: e.message });
+    }
   }
 
   if (req.method === "POST" && pathname === "/api/drives/eject") {

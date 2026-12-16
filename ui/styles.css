@@ -942,3 +942,6 @@ button[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 .history-item { width: 100%; text-align: left; font-family: var(--mono); font-size: 12px; padding: 3px 6px; background: transparent; border: 1px solid transparent; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .history-item:hover:not(:disabled) { background: rgba(255, 255, 255, 0.05); }
 .history-item.current { border-color: var(--accent); }
+
+.drive-problems .drive-problem-steps { white-space: pre-line; }
+.drive-problems .drive-problem-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: flex-start; justify-content: flex-end; }

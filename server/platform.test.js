@@ -105,6 +105,10 @@ test("eject and link speed are macOS only, the page is told why", () => {
   assert.match(lin.ejectReason, /file manager/);
   assert.strictEqual(lin.uncachedProbe, true);
   assert.strictEqual(P.capabilities("win32").uncachedProbe, false);
+  assert.strictEqual(P.capabilities("darwin").recovery, true);
+  assert.strictEqual(lin.recovery, false);
+  assert.match(lin.recoveryReason, /macOS only/);
+  assert.strictEqual(P.capabilities("win32").recovery, false);
 });
 
 test("the browser opens with the system command", () => {
