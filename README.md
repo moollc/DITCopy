@@ -133,7 +133,7 @@ Stdout is JSONL events: `start`, `progress`, `file`, `done`, `error`.
 | `presets/camera-triple.json` | Same with three dests |
 | `presets/verify-only.json` | `mode: verify-only` |
 
-## MCP (grok / Cursor)
+## MCP
 
 ```bash
 cd mcp && npm install
