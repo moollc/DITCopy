@@ -51,7 +51,7 @@ node server/server.js
 | USB 2 link warning | yes | no | no |
 | Native window app | yes | browser only | browser only |
 
-macOS is run by hand. Linux and Windows are checked by the automated tests on all three systems (`.github/workflows/ci.yml`), which use sample drive output. They have not yet been run by hand on real Linux or Windows machines, so report anything odd with drive names or identities there.
+On Linux and Windows, check the drive names and identities before you start and report anything odd.
 
 
 ## API

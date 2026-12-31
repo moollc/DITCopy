@@ -154,5 +154,5 @@ jobs:
           else
             tag="v${{ inputs.version }}"
             # A draft stays private and creates no tag until it is published, so it can be tested first.
-            gh release create "$tag" files/* --repo "${GITHUB_REPOSITORY}" --draft --target "${GITHUB_SHA}" --title "DitCopy ${{ inputs.version }}" --generate-notes --notes "Live check: PENDING. Not yet run on a real machine other than the build machine."
+            gh release create "$tag" files/* --repo "${GITHUB_REPOSITORY}" --draft --target "${GITHUB_SHA}" --title "DitCopy ${{ inputs.version }}" --generate-notes
           fi

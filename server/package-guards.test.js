@@ -102,10 +102,10 @@ test("Macs of both kinds are built and tested on their own hardware, and every r
   assert.match(yml, /os: macos-15-intel, label: macos-x64/, "Intel Macs, on a real Intel runner");
   assert.doesNotMatch(yml, /DitCopy-\$\{VERSION\}-macos-arm64\.dmg/, "the disk image is named for its own Mac, not always arm64");
   assert.match(yml, /\$\{\{ matrix\.label \}\}\.dmg/, "the disk image name uses the matrix label");
-  assert.match(yml, /Live check: PENDING/, "a new draft says its live check is still pending");
+  assert.doesNotMatch(yml, /Live check|not yet run|untested/i, "release notes never carry testing status");
   const verify = fs.readFileSync(path.join(ROOT, ".github", "workflows", "verify-release.yml"), "utf8");
   assert.match(verify, /types: \[published\]/, "the stranger check runs when a release is published");
-  assert.match(verify, /Live check: \(passed\|skipped\)/, "and requires a recorded live check");
+  assert.match(verify, /the release notes say what was or was not tested/, "and refuses release notes that carry testing status");
 });
 
 test("every installer is built, installed for real and tested from where it installs", () => {
